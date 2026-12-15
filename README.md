@@ -4,7 +4,8 @@
 
 Istidrak recommends a review queue. An operations agent makes the final decision. A supervisor selects the cutoff and an integration engineer can verify which policy the service actually used. Missing an urgent case can delay a recovery attempt. Flagging too many cases can crowd out the most urgent work.
 
-[Colab notebook](Istidrak_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Evaluation](evidence/evaluation.json) · [Local HTTP results](evidence/local-http.json) · [Review and submission](REVIEW.md) · [Windows Git guide](PUSH.md)
+[Colab notebook](Istidrak_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Evaluation](evidence/evaluation.json) · [Local HTTP results](evidence/local-http.json) · [Review and submission](REVIEW.md) · [Windows Git guide](PUSH.md) · [SDAIA Academy on GitHub](https://github.com/SDAIAAcademy)
+
 
 ## Start with one report
 
