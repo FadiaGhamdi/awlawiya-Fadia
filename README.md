@@ -4,7 +4,7 @@ A support ticket has been open for 60 hours. The customer has followed up seven 
 
 Awlawiya scores each ticket and returns **high** or **normal** priority. This workshop project uses a fixed logistic model with synthetic data to practice building, testing and packaging an API. Its scores have not been validated for real support decisions.
 
-[Explore the notebook](Awlawiya_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop)
+[Explore the notebook](Awlawiya_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop) · [SDAIA Academy on GitHub](https://github.com/SDAIAAcademy)
 
 ## Start in Colab
 
