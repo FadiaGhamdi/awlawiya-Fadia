@@ -1,0 +1,10 @@
+{
+  "weights": [
+    -3.6762939246,
+    1.1964071283,
+    0.7981367282,
+    1.2575590006
+  ],
+  "version": "delivery-v1-c76e866e",
+  "schema_id": "bias-days-attempts-noalt-v1"
+}

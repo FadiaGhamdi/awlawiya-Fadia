@@ -1,0 +1,7 @@
+*
+!app/
+!app/*.py
+!model/
+!model/delivery.json
+!requirements.txt
+**/__pycache__/

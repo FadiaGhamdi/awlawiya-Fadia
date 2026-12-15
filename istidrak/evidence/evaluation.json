@@ -1,0 +1,45 @@
+{
+  "version": "delivery-v1-c76e866e",
+  "training": {
+    "normal": 462,
+    "high": 338
+  },
+  "evaluation": {
+    "high": 85,
+    "normal": 115
+  },
+  "matrix_order": [
+    "normal",
+    "high"
+  ],
+  "example_miss": {
+    "inputs": [
+      3.78,
+      2,
+      false
+    ],
+    "score": 0.34659791128288303,
+    "actual": "high",
+    "predicted": "normal"
+  },
+  "0.7": [
+    [
+      107,
+      8
+    ],
+    [
+      41,
+      44
+    ]
+  ],
+  "0.5": [
+    [
+      97,
+      18
+    ],
+    [
+      23,
+      62
+    ]
+  ]
+}

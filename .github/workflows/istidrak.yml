@@ -1,0 +1,70 @@
+name: Istidrak trial
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['istidrak/**', '.github/workflows/istidrak.yml']
+  push:
+    branches: ['istidrak/Fadia']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: istidrak
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-dev.txt
+      - name: Check code and verify the committed model
+        run: |
+          ruff check app scripts tests train.py
+          ruff format --check app scripts tests train.py
+          mypy app
+          python -m pytest -q
+          python train.py
+          git diff --exit-code -- data model evidence/evaluation.json
+      - id: build
+        name: Build once and check both shifts
+        run: |
+          docker compose build api
+          echo "image=$(docker image inspect istidrak:trial -f '{{.Id}}')" >> "$GITHUB_OUTPUT"
+          python scripts/verify.py
+          docker save -o trial.tar istidrak:trial
+      - uses: actions/upload-artifact@v4
+        with:
+          name: istidrak-trial
+          path: istidrak/trial.tar
+          if-no-files-found: error
+          retention-days: 7
+  verify:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: istidrak-trial
+          path: istidrak
+      - name: Reload and verify the identical image without rebuilding
+        env:
+          EXPECTED_IMAGE: ${{ needs.check.outputs.image }}
+        run: |
+          docker load -i trial.tar
+          python scripts/verify.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: istidrak-evidence
+          path: istidrak/evidence/compose.json
+          if-no-files-found: error
