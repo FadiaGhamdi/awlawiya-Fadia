@@ -1,92 +1,115 @@
-# Awlawiya · Support ticket priority API
+# Istidrak | استدراك
 
-A support ticket has been open for 60 hours. The customer has followed up seven times and the service is still down. How should the queue handle it?
+**Which delivery report should an operations agent read first?** A parcel is a day late. Two delivery attempts have failed and there is no alternative. Under the regular policy this report waits in the normal queue. During early intervention the same report goes to the front. What changed was the shift policy.
 
-Awlawiya scores each ticket and returns **high** or **normal** priority. This workshop project uses a fixed logistic model with synthetic data to practice building, testing and packaging an API. Its scores have not been validated for real support decisions.
+Istidrak recommends a review queue. An operations agent makes the final decision. A supervisor selects the cutoff and an integration engineer can verify which policy the service actually used. Missing an urgent case can delay a recovery attempt. Flagging too many cases can crowd out the most urgent work.
 
-[Explore the notebook](Awlawiya_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop)
+[Colab notebook](Istidrak_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Evaluation](evidence/evaluation.json) · [Local HTTP results](evidence/local-http.json) · [Review and submission](REVIEW.md) · [Windows Git guide](PUSH.md)
 
-## Start in Colab
+## Start with one report
 
-1. Open [Google Colab](https://colab.research.google.com/) and upload `Awlawiya_FadiaGhamdi.ipynb`. Save a copy in Drive.
-2. Choose **Runtime → Run all**. Setup creates a fresh temporary folder. The notebook installs the pinned packages there and runs the tests. No token or GPU is needed.
-3. Find **Try your own ticket**. Set the age to 20 hours and follow-ups to zero. Switch `service_interrupted` from `False` to `True` and rerun the cell. The priority changes from normal to high.
-4. Keep your edits inside the marked file cells. Download the notebook before ending the session. The last code cell also creates a ZIP of the service alone.
+Open the notebook in Google Colab, save a Drive copy and run from the first cell. Change the report in **Try a different delivery**. The notebook regenerates the service in a temporary directory and exports its code. The checked-in Python files are what CI runs. Download your edited notebook and copy the generated files into the branch if you make changes in Colab.
 
-## Run the API on Windows
-
-From the repository root in PowerShell, use Python 3.12 and a virtual environment.
+For Windows, open PowerShell at the repository root. Use Python 3.12. The saved model is ready for inference.
 
 ```powershell
-cd awlawiya-project
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+$python = ".\.venv\Scripts\python.exe"
+& $python -m pip install -r requirements-dev.txt
+& $python -m pytest -q
+& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8091
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs), expand **POST /v1/predict**, select **Try it out** and submit this ticket.
+In a second PowerShell window, send the example or use [the local API docs](http://127.0.0.1:8091/docs).
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8091/ready
+$body = '{"delay_hours":24,"failed_delivery_attempts":2,"alternative_available":false}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8091/v1/predict -ContentType 'application/json' -Body $body
+```
+
+With default settings, the response is
 
 ```json
-{"hours_open": 60, "followups": 7, "service_interrupted": true}
+{
+  "priority": "normal",
+  "score": 0.5924120439976971,
+  "model_version": "delivery-v1-c76e866e",
+  "threshold_used": 0.7
+}
 ```
 
-The service returns the label, score and model version.
-
-```json
-{"priority": "high", "score": 0.999781, "model_version": "synthetic-lr-v1"}
-```
-
-| Field | Accepted input |
+| Route | Expected behavior |
 | --- | --- |
-| `hours_open` | Number from 0 through 720 |
-| `followups` | Integer from 0 through 30 |
-| `service_interrupted` | JSON boolean, either `true` or `false` |
+| GET /health | 200 if the API can answer |
+| GET /ready | 200 with model version, or 503 if the model is missing or malformed |
+| POST /v1/predict | 200 for a valid report with a loaded model, 422 for invalid input, 503 for valid input without a model |
 
-All fields are required. Sending `"7"` as a string or including extra fields returns HTTP 422. A valid request returns 503 if the model failed to load. Check [health](http://127.0.0.1:8000/health) for a live process and [readiness](http://127.0.0.1:8000/ready) for a loaded model.
+Send exactly three fields. Delay is a number from 0 through 168 hours, including fractions. Attempts must be an integer from 0 through 10. Availability must be a JSON boolean. A fractional attempt count such as 1.5 yields 422. The training label is never an input. Missing models never produce a fallback prediction.
 
-## Try Docker Compose
+## How we built the queue
 
-Stop the local server with Ctrl+C to free port 8000. Start Docker Desktop and run these commands inside `awlawiya-project`.
+[train.py](train.py) uses Python's random generator with seed 204. It samples delay from a capped exponential distribution with mean parameter 31 hours, failed attempts from a floored exponential with mean parameter 2.3, and an alternative with probability 0.55. The generator retains 1,000 distinct input triples. It samples a high label with probability sigmoid(−3.4 + 0.045 × hours + 0.76 × attempts + 1.15 × no alternative). These are fictional assumptions. There are no identifiers or post-triage outcomes.
+
+After shuffling, the first 800 rows train a logistic regression by 900 full-batch gradient updates. The remaining 200 are evaluated separately. The label generator uses hours while the fitted model scales hours to days. The model version includes a hash of the fitted weights.
+
+| Split | Normal | High | Total |
+| --- | ---: | ---: | ---: |
+| [Train](data/train.csv) | 462 | 338 | 800 |
+| [Test](data/test.csv) | 115 | 85 | 200 |
+| All | 577 | 423 | 1,000 |
+
+### What the threshold costs
+
+Each pair of rows is a confusion matrix. Rows show the reference queue and columns show the prediction.
+
+| Threshold | Actual | Predicted normal | Predicted high |
+| --- | --- | ---: | ---: |
+| 0.70 | Normal | 107 | 8 |
+| 0.70 | High | 41 | 44 |
+| 0.50 | Normal | 97 | 18 |
+| 0.50 | High | 23 | 62 |
+
+Lowering the threshold sent 80 reports to early review instead of 52. The team caught 18 more urgent reports and reviewed 10 more routine reports. An example miss had 3.78 hours of delay, two failed attempts and no alternative. Its short delay kept the score near 0.347 despite the two failed attempts. The random label was high. Even the lower threshold missed it.
+
+These results describe the synthetic generator. They cannot establish operational accuracy or the best cutoff for an actual delivery company. Validate with representative, authorized data before operational use.
+
+## Repeat the checks
+
+Stop Uvicorn with Ctrl+C. In the original PowerShell session at the branch root, the following commands regenerate the CSVs, model and evaluation, check code quality, run tests and record two local HTTP responses.
+
+```powershell
+& $python train.py
+& $python -m ruff check app tests scripts train.py
+& $python -m ruff format --check app tests scripts train.py
+& $python -m mypy app
+& $python -m pytest -q
+& $python scripts/local.py
+```
+
+### Docker Compose and the final challenge
+
+From a Git checkout with Docker Desktop running, use the same directory and Python variable. The container loads `/srv/model/delivery.json`. Configuration examples are in [.env.example](.env.example). For local Python leave MODEL_PATH unset. The image includes the fitted model and starts without training.
 
 ```powershell
 docker compose build api
-docker compose up -d --wait api
-docker compose ps
-docker compose run --rm --no-deps smoke
+& $python scripts/verify.py
+Get-Content .\evidence\compose.json
 ```
 
-Look for both labels and the 422 check. The smoke container calls the API over the Compose network. Your browser uses the published loopback port. If the service stays unhealthy, run `docker compose logs api` and check the model path. The defaults work without an environment file. Set `API_PORT` in a local `.env` to change the host port. The example model path is for Docker only.
+The verifier starts the same image twice using `--no-build --force-recreate`, waits for readiness, checks the running image ID and sends the identical report twice. It shuts down this Compose service afterward. If Docker is unavailable, use the GitHub workflow in [PUSH.md](PUSH.md).
 
-When you finish, run `docker compose down`.
+| Setting | Local HTTP score | threshold_used | Queue |
+| --- | ---: | ---: | --- |
+| Regular | 0.592412 | 0.70 | normal |
+| Early | 0.592412 | 0.50 | high |
 
-## Keep Colab and GitHub in sync
+**Why might the queue stay the same?** Check the returned threshold before interpreting the label. If it still reads 0.70, check the environment passed to Compose and recreate the container. If it reads 0.50 and the score is below 0.50 or at least 0.70, the label correctly stays the same. Only scores in [0.50, 0.70) switch. Equality counts as high. The unit tests use a controlled score of 0.60. The HTTP check uses the fitted model. An empty, nonnumeric, nonfinite or out-of-range threshold stops startup with a clear configuration error.
 
-This edition includes both the editable notebook and the generated service. The workflow uses the checked-in service after checking it against the marked notebook cells. It does not execute arbitrary notebook code.
+### Trial release and sources
 
-Start with a clean checkout of [workshop/Fadia](https://github.com/FadiaGhamdi/awlawiya-Fadia/tree/workshop/Fadia). Run `git pull --ff-only` before editing. For the first import, extract the ZIP into the repository root, including the hidden `.github` folder. Compare existing files before replacing them. Save any local work first.
+[Istidrak trial](.github/workflows/istidrak.yml) checks Python quality and reproducibility, builds once, tests Compose and archives the image. A second runner loads the archive, compares image IDs and repeats both HTTP checks. Download the evidence while artifacts are available. The included local results have no Docker image ID. Complete the [review record](REVIEW.md) with real links after GitHub runs.
 
-For later updates, save the edited notebook at `Awlawiya_FadiaGhamdi.ipynb`. From the repository root, run `python tools/sync.py`. If the notebook has the intended changes, run `python tools/sync.py --write` to replace the corresponding project files. This can overwrite direct edits, including the review record. Keep those edits in the notebook too.
+Based on Meaad Saad Al-Marri’s *Istidrak Challenge Guide*, English pages 10–18. The previous Awlawiya workshop informed the workflow. This project uses its own generated data, fitted model and delivery policy. OpenAI ChatGPT provided substantial assistance with design, implementation, documentation, tests and local verification. Review and adapt this work yourself, follow the instructor’s AI rules and retain the disclosure. No external dataset or third-party lab code is bundled.
 
-```powershell
-git status --short
-git add README.md ARCHITECTURE.md .gitignore .github/workflows/awlawiya.yml Awlawiya_FadiaGhamdi.ipynb tools/sync.py
-git add awlawiya-project/app/*.py awlawiya-project/model/priority.json awlawiya-project/tests/*.py awlawiya-project/scripts/smoke.py
-git add awlawiya-project/Dockerfile awlawiya-project/.dockerignore awlawiya-project/.env.example awlawiya-project/compose.yaml awlawiya-project/requirements*.txt awlawiya-project/pyproject.toml awlawiya-project/REVIEW.md
-git diff --cached --stat
-```
-
-Review the staged list for secrets, dependency folders and caches. Git ignores new cache files, but previously tracked files stay tracked. Once the list looks right, commit and push.
-
-```powershell
-git commit -m "Document Awlawiya and add Docker, tests and release checks"
-git push origin workshop/Fadia
-```
-
-## Verify a release
-
-Open **Actions → Awlawiya checks** and match the run to your commit. Pushes to main and workshop/Fadia and pull requests run the tests, formatting, type checks and Docker checks.
-
-Publication is optional. Once the workflow is on the default branch, an authorized maintainer can select **Run workflow**, choose the reviewed branch and enable publication. This requires permission to write GitHub Packages. The workflow transfers the tested image, pushes it to GitHub Container Registry and pulls its digest on a fresh runner for a second HTTP check. This staging container lasts only for the job.
-
-Record the run links, reviewer feedback and digest in the [review record](awlawiya-project/REVIEW.md). Check the reviewer can access the package before submission.
+Technical references · [FastAPI testing](https://fastapi.tiangolo.com/tutorial/testing/) · [Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/) · [Workflow artifacts](https://docs.github.com/en/actions/using-workflows/storing-workflow-data-as-artifacts)

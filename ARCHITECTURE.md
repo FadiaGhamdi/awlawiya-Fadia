@@ -1,33 +1,21 @@
-# How a ticket becomes a priority
+# Request flow
 
 ```mermaid
 flowchart TD
-    A[Ticket] --> B{Valid fields?}
-    B -->|No| C[HTTP 422]
-    B -->|Yes| D{Model loaded?}
-    D -->|No| E[HTTP 503]
-    D -->|Yes| F[Compute score]
-    F --> G{Score at least 0.5?}
-    G -->|Yes| H[High]
-    G -->|No| I[Normal]
+    A[Report] --> B{Valid fields?}
+    B -->|No| C[422]
+    B -->|Yes| D{Model ready?}
+    D -->|No| E[503]
+    D -->|Yes| F[Logistic score]
+    G[Startup settings] --> H[Load model JSON]
+    H --> D
+    G --> I[Compare score with cutoff]
+    F --> I
+    I --> J[200 with priority and evidence]
 ```
 
-## Startup
-
-[Settings](awlawiya-project/app/settings.py) resolves MODEL_PATH. [The model adapter](awlawiya-project/app/model_adapter.py) verifies the feature order, version and numeric parameters in [priority.json](awlawiya-project/model/priority.json). A loading error leaves the process alive so you can inspect it. Correct the file or path and restart the service to load the model again.
-
-## Request handling
-
-[FastAPI](awlawiya-project/app/main.py) validates the ticket and returns a versioned response. The adapter multiplies each feature by its coefficient, adds the intercept, bounds the result to ±60 and applies the sigmoid function. The [domain layer](awlawiya-project/app/domain.py) compares the raw score to 0.5 before rounding to six decimal places. It accepts any predictor implementing the same interface, so tests can supply exact boundary scores.
-
-## Verification
-
-| Question | Evidence |
-| --- | --- |
-| Does exactly 0.5 count as high? | tests/test_core.py |
-| Does the API reject malformed tickets? | tests/test_api.py |
-| What happens when a model file is broken? | tests/test_behavior.py |
-| Are the field limits and weights checked? | tests/test_limits.py |
-| Can another process reach both predictions? | scripts/smoke.py |
-
-Compose runs the API and a short-lived smoke client from the same image. No database is required. The service does not store ticket history. Use synthetic requests only. This local demo has no authentication layer.
+- **Startup** · app/config.py reads MODEL_PATH and PRIORITY_THRESHOLD. Invalid policy prevents startup. Missing model files allow health checks but block predictions. Recreate the service when the environment changes.
+- **Transport** · app/main.py validates input and handles the model lifecycle, status codes and response schema.
+- **Inference** · app/scorer.py loads versioned coefficients and applies a bounded sigmoid to the intercept and weighted features. No database or network call is required.
+- **Decision** · app/policy.py compares the unrounded score with the active cutoff.
+- **Release** · scripts/verify.py checks the ID of each running container image and includes the tested Git SHA in both rows. CI passes an image archive between runners. A pull request run can use a temporary merge SHA. Use a passing branch push run for the exact submitted branch commit.

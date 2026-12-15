@@ -2,15 +2,11 @@ name: Istidrak trial
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    paths: ['istidrak/**', '.github/workflows/istidrak.yml']
   push:
     branches: ['istidrak/Fadia']
   workflow_dispatch:
 permissions:
   contents: read
-defaults:
-  run:
-    working-directory: istidrak
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -41,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: istidrak-trial
-          path: istidrak/trial.tar
+          path: trial.tar
           if-no-files-found: error
           retention-days: 7
   verify:
@@ -56,7 +52,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: istidrak-trial
-          path: istidrak
+          path: .
       - name: Reload and verify the identical image without rebuilding
         env:
           EXPECTED_IMAGE: ${{ needs.check.outputs.image }}
@@ -66,5 +62,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: istidrak-evidence
-          path: istidrak/evidence/compose.json
+          path: evidence/compose.json
           if-no-files-found: error
