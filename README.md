@@ -4,11 +4,11 @@ A support ticket has been open for 60 hours. The customer has followed up seven 
 
 Awlawiya scores each ticket and returns **high** or **normal** priority. This workshop project uses a fixed logistic model with synthetic data to practice building, testing and packaging an API. Its scores have not been validated for real support decisions.
 
-[Explore the notebook](notebooks/Awlawiya.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop)
+[Explore the notebook](Awlawiya_FadiaGhamdi.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop)
 
 ## Start in Colab
 
-1. Open [Google Colab](https://colab.research.google.com/) and upload `notebooks/Awlawiya.ipynb`. Save a copy in Drive.
+1. Open [Google Colab](https://colab.research.google.com/) and upload `Awlawiya_FadiaGhamdi.ipynb`. Save a copy in Drive.
 2. Choose **Runtime → Run all**. Setup creates a fresh temporary folder. The notebook installs the pinned packages there and runs the tests. No token or GPU is needed.
 3. Find **Try your own ticket**. Set the age to 20 hours and follow-ups to zero. Switch `service_interrupted` from `False` to `True` and rerun the cell. The priority changes from normal to high.
 4. Keep your edits inside the marked file cells. Download the notebook before ending the session. The last code cell also creates a ZIP of the service alone.
@@ -66,11 +66,11 @@ This edition includes both the editable notebook and the generated service. The 
 
 Start with a clean checkout of [workshop/Fadia](https://github.com/FadiaGhamdi/awlawiya-Fadia/tree/workshop/Fadia). Run `git pull --ff-only` before editing. For the first import, extract the ZIP into the repository root, including the hidden `.github` folder. Compare existing files before replacing them. Save any local work first.
 
-For later updates, save the edited notebook at `notebooks/Awlawiya.ipynb`. From the repository root, run `python tools/sync.py`. If the notebook has the intended changes, run `python tools/sync.py --write` to replace the corresponding project files. This can overwrite direct edits, including the review record. Keep those edits in the notebook too.
+For later updates, save the edited notebook at `Awlawiya_FadiaGhamdi.ipynb`. From the repository root, run `python tools/sync.py`. If the notebook has the intended changes, run `python tools/sync.py --write` to replace the corresponding project files. This can overwrite direct edits, including the review record. Keep those edits in the notebook too.
 
 ```powershell
 git status --short
-git add README.md ARCHITECTURE.md .gitignore .github/workflows/awlawiya.yml notebooks/Awlawiya.ipynb tools/sync.py
+git add README.md ARCHITECTURE.md .gitignore .github/workflows/awlawiya.yml Awlawiya_FadiaGhamdi.ipynb tools/sync.py
 git add awlawiya-project/app/*.py awlawiya-project/model/priority.json awlawiya-project/tests/*.py awlawiya-project/scripts/smoke.py
 git add awlawiya-project/Dockerfile awlawiya-project/.dockerignore awlawiya-project/.env.example awlawiya-project/compose.yaml awlawiya-project/requirements*.txt awlawiya-project/pyproject.toml awlawiya-project/REVIEW.md
 git diff --cached --stat

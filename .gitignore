@@ -1,0 +1,32 @@
+.env
+.env.*
+!.env.example
+.venv/
+awlawiya-deps/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Local extracted package
+Awlawiya-GitHub/
+
+# Python dependencies
+awlawiya-deps/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment
+.env
+.venv/
+
+# Archives
+*.zip
