@@ -1,70 +1,92 @@
-# Awlawiya | Software Engineering Practices for AI Systems
+# Awlawiya · Support ticket priority API
 
-Your model returns a score in a notebook. What happens when someone sends it incomplete data? And how can a teammate check that the version you released still gives the right answers?
+A support ticket has been open for 60 hours. The customer has followed up seven times and the service is still down. How should the queue handle it?
 
-Over three days, you’ll build a small prediction service using synthetic support data. You’ll give the model a FastAPI endpoint, run it with Docker Compose, and use GitHub Actions to check the exact image you publish. Each day builds on the same project, so your final release is also your workshop submission.
+Awlawiya scores each ticket and returns **high** or **normal** priority. This workshop project uses a fixed logistic model with synthetic data to practice building, testing and packaging an API. Its scores have not been validated for real support decisions.
 
+[Explore the notebook](notebooks/Awlawiya.ipynb) · [Architecture](ARCHITECTURE.md) · [Review record](awlawiya-project/REVIEW.md) · [Original workshop](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop)
 
-## Before you start
+## Start in Colab
 
-You’ll need basic Python skills and free Google and GitHub accounts. You can work through the labs at your own pace. The standard workshop route requires no GPU, paid plan, billing setup, model API key, or personal access token.
+1. Open [Google Colab](https://colab.research.google.com/) and upload `notebooks/Awlawiya.ipynb`. Save a copy in Drive.
+2. Choose **Runtime → Run all**. Setup creates a fresh temporary folder. The notebook installs the pinned packages there and runs the tests. No token or GPU is needed.
+3. Find **Try your own ticket**. Set the age to 20 hours and follow-ups to zero. Switch `service_interrupted` from `False` to `True` and rerun the cell. The priority changes from normal to high.
+4. Keep your edits inside the marked file cells. Download the notebook before ending the session. The last code cell also creates a ZIP of the service alone.
 
-**Keep one working copy in Google Drive for all three days.** Save a snapshot to GitHub whenever you reach a checkpoint. GitHub Actions will test that snapshot, so you can keep working in Drive while the checks run.
+## Run the API on Windows
 
-### Set up your workspace
+From the repository root in PowerShell, use Python 3.12 and a virtual environment.
 
-1. **Start with the full workshop template.** On the [workshop repository](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop), choose **Use this template → Create a new repository**. If that option is unavailable, ask your instructor for the complete starter package. An empty repository is missing the workflows that run the checks.
-2. **Create your own branch.** In your private repository, branch from `main` and name it `workshop/<your-id>`. Enable GitHub Actions if needed. Ask your instructor how to give reviewers private access. Keep your commits in your own repository and get permission before publishing any workshop materials.
-3. **Make your working copy.** Open the [starter notebook](https://colab.research.google.com/github/almiyead-rgb/awlawiya-ai-software-workshop/blob/ba4b857fe74eb5804fcf0a3395bdb7262a77b053/notebooks/Awlawiya.ipynb#scrollTo=start) in Colab and choose **File → Save a copy in Drive**. If Colab can’t open a private repository, upload [the notebook file](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop/blob/main/notebooks/Awlawiya.ipynb) from the starter package. Run the **Setup** cell in your Drive copy.
+```powershell
+cd awlawiya-project
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-### Try your first save
+Open [Swagger UI](http://127.0.0.1:8000/docs), expand **POST /v1/predict**, select **Try it out** and submit this ticket.
 
-Add a Markdown cell with a short note such as *Day 1 setup check*. Choose **File → Save a copy in GitHub** and authorize the official Colab integration if your account allows it.
+```json
+{"hours_open": 60, "followups": 7, "service_interrupted": true}
+```
 
-| Field | What to enter |
+The service returns the label, score and model version.
+
+```json
+{"priority": "high", "score": 0.999781, "model_version": "synthetic-lr-v1"}
+```
+
+| Field | Accepted input |
 | --- | --- |
-| Repository | Your copy of the full workshop template |
-| Branch | `workshop/<your-id>` |
-| File path | `notebooks/Awlawiya.ipynb` |
-| Commit message | `Check Day 1 setup` |
+| `hours_open` | Number from 0 through 720 |
+| `followups` | Integer from 0 through 30 |
+| `service_interrupted` | JSON boolean, either `true` or `false` |
 
-Open your branch on GitHub and find the latest commit in **History**. Then open **Actions** and compare the commit ID (SHA) with the one on the Day 1 run. A green check on that same commit means the workshop checks ran successfully on your saved work.
+All fields are required. Sending `"7"` as a string or including extra fields returns HTTP 422. A valid request returns 503 if the model failed to load. Check [health](http://127.0.0.1:8000/health) for a live process and [readiness](http://127.0.0.1:8000/ready) for a loaded model.
 
-**If Colab can’t save to GitHub**, choose **File → Download → Download .ipynb**. On GitHub, switch to your workshop branch, open the `notebooks` folder, and upload the downloaded file as `Awlawiya.ipynb`. Commit the replacement and check **Actions** again. Keep editing your original Drive copy.
+## Try Docker Compose
 
-[Detailed setup guide](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop/blob/main/STUDENT_GUIDE.md) · [Troubleshooting](https://github.com/almiyead-rgb/awlawiya-ai-software-workshop/blob/main/TROUBLESHOOTING.md)
+Stop the local server with Ctrl+C to free port 8000. Start Docker Desktop and run these commands inside `awlawiya-project`.
 
-## Daily labs
+```powershell
+docker compose build api
+docker compose up -d --wait api
+docker compose ps
+docker compose run --rm --no-deps smoke
+```
 
-The links below open the relevant sections of the public starter. Follow along in your Drive copy so your earlier work stays with you.
+Look for both labels and the 422 check. The smoke container calls the API over the Compose network. Your browser uses the published loopback port. If the service stays unhealthy, run `docker compose logs api` and check the model path. The defaults work without an environment file. Set `API_PORT` in a local `.env` to change the host port. The example model path is for Docker only.
 
-### Day 1 · Build and test the API
+When you finish, run `docker compose down`.
 
-Decide what a valid request looks like and what the caller should receive. Then send one valid request and one with invalid data. Both responses tell you something important about your API.
+## Keep Colab and GitHub in sync
 
-[D1.A · API contract] · [D1.B · Service structure and settings] · [D1.C · Tests and first commit]
-**Checkpoint** — A valid request returns a score, invalid input returns HTTP `422`, and the Day 1 check passes on GitHub.
+This edition includes both the editable notebook and the generated service. The workflow uses the checked-in service after checking it against the marked notebook cells. It does not execute arbitrary notebook code.
 
-### Day 2 · Run the service with Docker Compose
+Start with a clean checkout of [workshop/Fadia](https://github.com/FadiaGhamdi/awlawiya-Fadia/tree/workshop/Fadia). Run `git pull --ff-only` before editing. For the first import, extract the ZIP into the repository root, including the hidden `.github` folder. Compare existing files before replacing them. Save any local work first.
 
-Package the service in a container and start it with Compose. Once the service is ready, send requests through the mapped port to see how it behaves over HTTP.
+For later updates, save the edited notebook at `notebooks/Awlawiya.ipynb`. From the repository root, run `python tools/sync.py`. If the notebook has the intended changes, run `python tools/sync.py --write` to replace the corresponding project files. This can overwrite direct edits, including the review record. Keep those edits in the notebook too.
 
-[D2.A · Dockerfile] · [D2.B · Compose readiness] · [D2.C · Test the running service]
+```powershell
+git status --short
+git add README.md ARCHITECTURE.md .gitignore .github/workflows/awlawiya.yml notebooks/Awlawiya.ipynb tools/sync.py
+git add awlawiya-project/app/*.py awlawiya-project/model/priority.json awlawiya-project/tests/*.py awlawiya-project/scripts/smoke.py
+git add awlawiya-project/Dockerfile awlawiya-project/.dockerignore awlawiya-project/.env.example awlawiya-project/compose.yaml awlawiya-project/requirements*.txt awlawiya-project/pyproject.toml awlawiya-project/REVIEW.md
+git diff --cached --stat
+```
 
-**Checkpoint** — Your HTTP tests cover both prediction classes and confirm that invalid input still returns `422`. Verify the live port mapping and the image title.
+Review the staged list for secrets, dependency folders and caches. Git ignores new cache files, but previously tracked files stay tracked. Once the list looks right, commit and push.
 
-### Day 3 · Review and verify the release
+```powershell
+git commit -m "Document Awlawiya and add Docker, tests and release checks"
+git push origin workshop/Fadia
+```
 
-Investigate a failing check, fix the regression, and review the change. After you publish the image, a fresh GitHub Actions runner pulls it by digest. The digest identifies the exact image you released.
+## Verify a release
 
-[D3.A · Diagnose and fix a regression] · [D3.B · Code review] · [D3.C · Release and staging]
+Open **Actions → Awlawiya checks** and match the run to your commit. Pushes to main and workshop/Fadia and pull requests run the tests, formatting, type checks and Docker checks.
 
-**Checkpoint** — The staging checks pass on a fresh runner using the published image digest.
+Publication is optional. Once the workflow is on the default branch, an authorized maintainer can select **Run workflow**, choose the reviewed branch and enable publication. This requires permission to write GitHub Packages. The workflow transfers the tested image, pushes it to GitHub Container Registry and pulls its digest on a fresh runner for a second HTTP check. This staging container lasts only for the job.
 
-## How to pick up where you left off
-
-1. Reopen your Drive copy and run **Setup**.
-2. Run the cells that write project files, up to and including the current day’s work.
-3. Update the `STAGE` marker when you reach the next checkpoint. It tells the workflow which files and checks apply.
-4. Press **Ctrl+S** to save to Drive. To trigger the workshop checks, save to GitHub using the same branch and file path as before.
-
+Record the run links, reviewer feedback and digest in the [review record](awlawiya-project/REVIEW.md). Check the reviewer can access the package before submission.
